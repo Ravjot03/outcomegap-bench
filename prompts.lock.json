@@ -1,0 +1,14 @@
+{
+  "claude_binary:A": "58a213b1976453de8ac14a3d894ad553c470d1205374fc4d0256ec7ec30cd612",
+  "claude_binary:B": "ddd77bfc11a011603d59072eddfde2271b3afb1230339dac3f6d79127798f8d7",
+  "claude_three_way:A": "95a62404131a66de2487b8bb13575b9fe8dbc0e62154ececa89657a320a42283",
+  "claude_three_way:B": "f6fd94cd7be11ae25c59f680981f9982f8ff67ac8c3d6d658396c61477d3867f",
+  "final_only:A": "26eddaf9a017ad3f1481a78c9e72be9730200d66d6b41f3caef6537fc23e4432",
+  "final_only:B": "ce23383ad7fed68ed9ea211cd1cbda238168b6d00e60afb5c6f4d0ec01ffe29b",
+  "hybrid:triage": "ecf6faa26d162a940813b540dfb4ef70042b0544836486cbb64b059aad3c55ef",
+  "hybrid:verify": "f56831c164da10dbf0755742b807b01592361d650deb463c79f486b2dea6ffec",
+  "raven:raven_binary:A": "8cdc9d6525060ac520cbbee6ab44c3ef4fd15d5c956712b49f8487f6ca2dd791",
+  "raven:raven_binary:B": "3595049291f657a8c22647fd783883435b5cb74cc2eaf4f0c745f6ca5c476b21",
+  "raven:raven_three_way:A": "aa22b9e7aa9e7e114818bb2f4a2b839f5cb5b7f00dda1f81e143b60173cef202",
+  "raven:raven_three_way:B": "c130145f870b0de27da2adc4fcef4e0dfbb0445ecc30655faa7281d9351dc6db"
+}

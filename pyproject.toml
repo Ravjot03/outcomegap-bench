@@ -1,0 +1,20 @@
+[project]
+name = "outcomegap"
+version = "0.1.0"
+description = "Can agent evaluators tell what a trace proves, and what it does not?"
+requires-python = ">=3.12,<3.13"
+license = "Apache-2.0"
+dependencies = ["anthropic", "httpx", "pandas", "plotly", "pydantic", "pyyaml"]
+
+[dependency-groups]
+agentevals = [
+    "agentevals>=0.0.9",
+]
+dev = ["pytest"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

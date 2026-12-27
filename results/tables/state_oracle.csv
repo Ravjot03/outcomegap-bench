@@ -1,0 +1,3 @@
+state_oracle outcome,k,n
+matches world truth,128,128
+matches the trace-only label,48,128

@@ -1,0 +1,10 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+results/run_log*.txt
+
+# Private planning notes
+OutcomeGap_PRD.md

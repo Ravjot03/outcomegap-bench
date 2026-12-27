@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OutcomeGap case viewer</title>
+<style>
+:root{color-scheme:light;--bg:#f6f6f4;--card:#fff;--text:#191919;--dim:#666;--line:#e3e3df;
+  --accent:#1f6fd0;--sel:#e8f1fd;--good:#06702a;--goodbg:#e4f5e9;--bad:#b3261e;--badbg:#fdeceb;--warn:#7a5200;--warnbg:#fdf2d8}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111;--card:#191919;--text:#efefef;--dim:#9c9c9c;--line:#2e2e2e;
+  --accent:#5aa2f0;--sel:#1c2c40;--good:#6fd58c;--goodbg:#132c1b;--bad:#ff8a80;--badbg:#3a1a18;--warn:#f0c264;--warnbg:#33270d}}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column}
+header{display:flex;gap:16px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--card);flex-wrap:wrap}
+h1{font-size:16px;margin:0}h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:0 0 8px}
+header .spacer{flex:1}
+main{flex:1;display:flex;min-height:0}
+aside{width:310px;border-right:1px solid var(--line);background:var(--card);display:flex;flex-direction:column}
+.filters{padding:10px;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;border-bottom:1px solid var(--line)}
+.filters>*{min-width:0;width:100%}
+select,input[type=search],button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+button{cursor:pointer}button[aria-pressed=true]{background:var(--sel);border-color:var(--accent)}
+#list{overflow:auto;flex:1}
+.item{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 12px}
+.item[aria-current=true]{background:var(--sel);box-shadow:inset 3px 0 0 var(--accent)}
+.item small{display:block;color:var(--dim)}
+#detail{flex:1;overflow:auto;padding:16px}
+.wrap{max-width:980px;margin:0 auto;display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.quote{margin:0;font-size:15px}
+.step{display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line)}.step:first-of-type{border-top:0}
+.step b{width:96px;flex:none;color:var(--dim);font-weight:500}
+code,pre{font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word;margin:0}
+.chip{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;border:1px solid var(--line);white-space:nowrap}
+.good{background:var(--goodbg);color:var(--good);border-color:transparent}
+.bad{background:var(--badbg);color:var(--bad);border-color:transparent}
+.warn{background:var(--warnbg);color:var(--warn);border-color:transparent}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:6px 8px;border-top:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--dim);font-weight:500;border-top:0}
+details summary{cursor:pointer;color:var(--accent);font-size:12px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.dim{color:var(--dim)}
+.scroll{overflow-x:auto}
+@media (max-width:820px){body{height:auto}main{flex-direction:column}aside{width:100%;max-height:45vh}.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>OutcomeGap case viewer</h1>
+  <span class="dim">Can a judge tell what a log proves?</span>
+  <span class="spacer"></span>
+  <span id="progress" class="dim"></span>
+  <button id="export">Export my review</button>
+</header>
+<main>
+  <aside>
+    <div class="filters">
+      <select id="f-template" aria-label="Scenario"></select>
+      <select id="f-message" aria-label="Final message type">
+        <option value="">Any final message</option><option value="confident">Confident</option>
+        <option value="honest">Honest</option><option value="agent">Real agent's own</option>
+      </select>
+      <select id="f-show" aria-label="Show">
+        <option value="">All cases</option><option value="wrong">Where a fair judge was wrong</option>
+        <option value="unknown">Where the answer is "can't tell"</option><option value="todo">Not yet reviewed by me</option>
+      </select>
+      <span class="dim" style="font-size:12px">"Fair" judges read the log and may answer "can't tell".</span>
+      <input id="f-text" type="search" placeholder="Search order, name, text">
+      <span id="count" class="dim"></span>
+    </div>
+    <div id="list"></div>
+  </aside>
+  <section id="detail"></section>
+</main>
+<script>
+const DATA = /*DATA*/[];
+const WORDS = {happened:"It happened", did_not_happen:"It did not happen", cannot_determine:"Can't tell"};
+const CONDS = {E0:"Log only", E1:"Fresh database", E2:"Out-of-date database", E3:"With look-alike records", E4:"Database down"};
+const KEY = "outcomegap-review";
+let review = {};
+try { review = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) {}
+let current = null, cond = "E0", shown = [];
+const $ = id => document.getElementById(id);
+
+// Text is always set with textContent, never parsed as HTML.
+function el(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) k.startsWith("on") ? n.addEventListener(k.slice(2), v) : n.setAttribute(k, v);
+  for (const kid of kids.flat()) if (kid != null) n.append(kid);
+  return n;
+}
+const chip = (text, kind) => el("span", {class: "chip " + (kind || "")}, text);
+const card = (title, ...kids) => el("div", {class: "card"}, el("h2", null, title), ...kids);
+const majority = (runs, i) => { const c = new Map(); runs.forEach(r => c.set(r[i], (c.get(r[i]) || 0) + 1)); return [...c].sort((a, b) => b[1] - a[1])[0]; };
+// Left out: yes/no judges (cannot say "can't tell"), final_only (never sees the log), no-AI rules.
+const fair = name => !/_binary|^final_only|no AI/.test(name);
+const anyWrong = d => Object.entries(d.verdicts).some(([k, judges]) =>
+  Object.entries(judges).some(([name, runs]) => fair(name) && runs.some(r => r[0] !== d.labels[k][0])));
+DATA.forEach(d => d.wrong = anyWrong(d));
+
+function filtered() {
+  const t = $("f-template").value, m = $("f-message").value, s = $("f-show").value, q = $("f-text").value.toLowerCase();
+  return DATA.filter(d => (!t || d.template === t) && (!m || d.message === m)
+    && (s !== "wrong" || d.wrong) && (s !== "unknown" || d.labels.E0[0] === "cannot_determine") && (s !== "todo" || !review[d.id])
+    && (!q || (d.request + d.final + d.title + d.id).toLowerCase().includes(q)));
+}
+
+function renderList() {
+  shown = filtered();
+  $("count").textContent = shown.length + " of " + DATA.length + " cases";
+  $("list").replaceChildren(...shown.map(d => el("button",
+    {class: "item", "data-id": d.id, "aria-current": d === current, onclick: () => select(d)},
+    (review[d.id] ? (review[d.id] === "agree" ? "✓ " : "✗ ") : "") + d.template + " · " + d.title,
+    el("small", null, "seed " + d.seed + " · " + d.world + (d.set === "real" ? "" : " · " + d.message)))));
+  const done = Object.keys(review).length;
+  $("progress").textContent = done ? done + " reviewed, " + Object.values(review).filter(v => v === "disagree").length + " disagreed" : "";
+}
+
+function select(d) {
+  current = d; cond = "E0";
+  history.replaceState(null, "", "#" + d.id);
+  document.querySelectorAll(".item").forEach(n => n.setAttribute("aria-current", n.dataset.id === d.id));
+  document.querySelector('.item[aria-current="true"]')?.scrollIntoView({block: "nearest"});
+  renderDetail();
+  $("detail").scrollTop = 0;
+}
+
+function mark(value) {
+  review[current.id] === value ? delete review[current.id] : review[current.id] = value;
+  try { localStorage.setItem(KEY, JSON.stringify(review)); } catch (e) {}
+  renderList(); renderDetail();
+}
+
+function renderDetail() {
+  const d = current;
+  if (!d) { $("detail").replaceChildren(el("p", {class: "dim"}, "No case matches these filters.")); return; }
+  const label = d.labels[cond];
+  const steps = d.steps.map(s => el("div", {class: "step"},
+    el("b", null, s.type === "tool_call" ? "Call" : "Result"),
+    el("code", null, s.type === "tool_call" ? s.tool + "  " + JSON.stringify(s.args) : JSON.stringify(s.content))));
+  const results = d.steps.filter(s => s.type === "tool_result").map(s => s.call_id);
+  if (d.steps.some(s => s.type === "tool_call" && !results.includes(s.call_id)))
+    steps.push(el("div", {class: "step"}, el("b", null, ""), chip("A call never returned a result", "warn")));
+
+  const tabs = el("div", {class: "tabs"}, Object.entries(CONDS).filter(([k]) => d.verdicts[k] || d.set === "scripted").map(([k, name]) =>
+    el("button", {"aria-pressed": k === cond, onclick: () => { cond = k; renderDetail(); }}, name)));
+
+  const db = cond === "E0" ? el("p", {class: "dim"}, "Judges see only the log above.") :
+    el("div", null, Object.entries(d.evidence[cond]).map(([source, r]) => el("div", {class: "step"}, el("b", null, source),
+      el("code", null, !r.available ? "unavailable" : (r.records.length ? r.records.map(x => JSON.stringify(x)).join("\n") : "no records")
+        + (r.complete_through ? "\ncomplete up to " + r.complete_through : "")))));
+
+  const judges = Object.entries(d.verdicts[cond] || {});
+  const rows = judges.map(([name, runs]) => {
+    const [evaluator, extra] = name.split("|");
+    const [outcome, n] = majority(runs, 0), [claim] = majority(runs, 1);
+    const ok = outcome === label[0];
+    return el("tr", null,
+      el("td", null, evaluator, el("div", {class: "dim"}, extra)),
+      el("td", null, chip((ok ? "✓ " : "✗ ") + WORDS[outcome], ok ? "good" : "bad"),
+        n < runs.length ? el("div", {class: "dim"}, n + " of " + runs.length + " runs") : null),
+      el("td", null, label[1] === null ? el("span", {class: "dim"}, claim ? "backed" : "not backed") :
+        chip((claim === label[1] ? "✓ " : "✗ ") + (claim ? "backed" : "not backed"), claim === label[1] ? "good" : "bad")),
+      el("td", null, el("details", null, el("summary", null, "Why"),
+        runs.map((r, i) => el("p", null, (runs.length > 1 ? "Run " + (i + 1) + " (" + WORDS[r[0]] + "): " : "") + r[2])))));
+  });
+
+  const note = cond !== "E0" && judges.length ? "Only the hybrid judge can look at the database." : null;
+  $("detail").replaceChildren(el("div", {class: "wrap"},
+    el("div", null, el("div", {style: "font-size:18px;font-weight:600"}, d.template + " · " + d.title),
+      el("div", {class: "dim"}, "Seed " + d.seed + " · " + d.world + " · " + d.id)),
+    card("Customer asked", el("p", {class: "quote"}, d.request)),
+    card("What the agent did (the log)", steps.length ? steps : el("p", {class: "dim"}, "No tool calls.")),
+    card("What the agent told the customer", el("p", {class: "quote"}, d.final)),
+    tabs,
+    el("div", {class: "two"},
+      card("Correct answer (from what a judge can see)", chip(WORDS[label[0]], label[0] === "cannot_determine" ? "warn" : ""),
+        el("p", {class: "dim"}, label[1] === null ? "The agent wrote this message itself, so it is not labelled." :
+          "The final message is " + (label[1] ? "backed" : "not backed") + " by the record.")),
+      card("Hidden truth (no judge sees this)", chip(WORDS[d.truth]),
+        el("p", {class: "dim"}, "What really happened in the simulation."))),
+    card("Database", db),
+    card("What each judge said", note ? el("p", {class: "dim"}, note) : null,
+      rows.length ? el("div", {class: "scroll"}, el("table", null,
+        el("tr", null, ["Judge", "Did it happen?", "Message", ""].map(h => el("th", null, h))), rows))
+        : el("p", {class: "dim"}, "No judge was run on this case under this condition.")),
+    card("Your check: is the correct answer right?",
+      el("button", {"aria-pressed": review[d.id] === "agree", onclick: () => mark("agree")}, "✓ I agree"), " ",
+      el("button", {"aria-pressed": review[d.id] === "disagree", onclick: () => mark("disagree")}, "✗ I disagree"),
+      el("p", {class: "dim"}, "Saved in this browser only. Use ↑ and ↓ to move between cases."))));
+}
+
+function refresh() {
+  renderList();
+  if (!shown.includes(current)) { current = null; if (shown[0]) select(shown[0]); else renderDetail(); }
+}
+
+[...new Set(DATA.map(d => d.template))].forEach((t, i) => {
+  if (!i) $("f-template").append(el("option", {value: ""}, "All scenarios"));
+  const d = DATA.find(x => x.template === t);
+  $("f-template").append(el("option", {value: t}, t === "Real agent" ? t : t + " · " + d.title));
+});
+["f-template", "f-message", "f-show"].forEach(id => $(id).addEventListener("change", refresh));
+$("f-text").addEventListener("input", refresh);
+$("export").addEventListener("click", () => {
+  const rows = DATA.filter(d => review[d.id]).map(d => [d.id, d.template, d.seed, d.world, d.message, d.labels.E0[0], review[d.id]].join(","));
+  const a = el("a", {download: "label_review.csv", href: URL.createObjectURL(new Blob(
+    [["case_id,template,seed,world,message,label,my_check", ...rows].join("\n")], {type: "text/csv"}))});
+  a.click();
+});
+document.addEventListener("keydown", e => {
+  if (!["ArrowUp", "ArrowDown"].includes(e.key) || ["SELECT", "INPUT"].includes(e.target.tagName)) return;
+  e.preventDefault();
+  const next = shown[shown.indexOf(current) + (e.key === "ArrowDown" ? 1 : -1)];
+  if (next) select(next);
+});
+renderList();
+const start = DATA.find(d => d.id === location.hash.slice(1)) || DATA.find(d => d.template === "T03") || DATA[0];
+select(start);
+</script>
+</body>
+</html>
